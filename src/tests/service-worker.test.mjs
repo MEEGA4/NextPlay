@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
+
+const workerCode = await readFile(new URL('../client/public/sw.js', import.meta.url), 'utf8');
+const origin = 'http://127.0.0.1:8080';
+const portal = { id: 'adc2f356-d488-51cb-86f1-4545f11bfc41', title: 'Portal 2', genre: 'Puzzle', platforms: ['PC'] };
+const tunic = { id: '64b715cf-2bd2-4c36-ab4a-7130283fc651', title: 'Tunic', genre: 'Adventure', platforms: ['Nintendo Switch'] };
+
+function loadWorker({ fetch, savedGames }) {
+  const handlers = new Map();
+  runInNewContext(workerCode, {
+    URL, Response, fetch,
+    caches: {
+      open: async () => ({ match: async () => savedGames && Response.json(savedGames) })
+    },
+    self: {
+      location: new URL(origin),
+      addEventListener: (type, handler) => handlers.set(type, handler)
+    }
+  });
+  return function request(path, options) {
+    let result;
+    handlers.get('fetch')({
+      request: new Request(new URL(path, origin), options),
+      respondWith: response => { result = response; }
+    });
+    return result;
+  };
+}
+
+const upstreamUnavailable = () => Response.json({
+  code: 'catalog_unavailable', message: 'Catalogue unavailable.'
+}, { status: 503 });
+
+test('public catalogue search, genres, and details use saved results during a 503', async () => {
+  const request = loadWorker({ fetch: async () => upstreamUnavailable(), savedGames: [portal, tunic] });
+  const result = await request('/api/v1/games?q=PC&genre=Puzzle&pageSize=1');
+  assert.equal(result.status, 200);
+  assert.deepEqual(await result.json(), { items: [portal], page: 1, pageSize: 1, total: 1, cached: true });
+  assert.deepEqual(await (await request('/api/v1/games/genres')).json(), ['Adventure', 'Puzzle']);
+  assert.deepEqual(await (await request('/api/v1/games/' + portal.id)).json(), portal);
+});
+
+test('the service worker preserves errors it cannot recover', async () => {
+  const empty = loadWorker({ fetch: async () => upstreamUnavailable() });
+  const missing = await empty('/api/v1/games');
+  assert.equal(missing.status, 503);
+  assert.equal((await missing.json()).code, 'catalog_unavailable');
+
+  const invalid = loadWorker({ fetch: async () => Response.json({ code: 'invalid_input' }, { status: 422 }), savedGames: [portal] });
+  const badQuery = await invalid('/api/v1/games?page=0');
+  assert.equal(badQuery.status, 422);
+  assert.equal((await badQuery.json()).code, 'invalid_input');
+});
+
+test('offline results are replaced by live results when the network returns', async () => {
+  let online = false;
+  const request = loadWorker({ savedGames: [portal], fetch: async () => {
+    if (!online) throw new TypeError('Network unavailable');
+    return Response.json({ items: [tunic], page: 1, pageSize: 12, total: 1 });
+  } });
+  assert.deepEqual((await (await request('/api/v1/games')).json()).items, [portal]);
+  online = true;
+  const live = await (await request('/api/v1/games')).json();
+  assert.deepEqual(live.items, [tunic]);
+  assert.equal(live.cached, undefined);
+});
+
+test('authenticated requests and private lists bypass the service worker', () => {
+  const request = loadWorker({ fetch: () => { throw new Error('Private request was intercepted'); }, savedGames: [portal] });
+  assert.equal(request('/api/v1/games', { headers: { Authorization: 'Bearer test' } }), undefined);
+  assert.equal(request('/api/v1/backlogs'), undefined);
+});
