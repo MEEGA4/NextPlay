@@ -14,7 +14,7 @@ const key = jwtSecret ? Buffer.from(jwtSecret) : randomBytes(32);
 const jwtOptions = { issuer: 'nextplay-backlog', audience: 'nextplay', algorithms: ['HS256'] };
 const catalogue = process.env.CATALOG_URL ?? 'http://127.0.0.1:8001';
 const client = new MongoClient(process.env.MONGO_URL ?? 'mongodb://127.0.0.1:27017', {
-  serverSelectionTimeoutMS: 2500, timeoutMS: 3500
+  serverSelectionTimeoutMS: 2500, waitQueueTimeoutMS: 1500, socketTimeoutMS: 3500
 });
 const db = client.db('nextplay_backlog');
 const users = db.collection('users');
