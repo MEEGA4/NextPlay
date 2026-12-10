@@ -137,7 +137,7 @@ function ActionForm({ run, children, className, purpose }) {
   return <form className={className} data-form={purpose} onSubmit={submit}>{children(busy, error)}</form>;
 }
 
-function Catalogue({ criteria, setCriteria }) {
+function Catalogue({ criteria, setCriteria, online }) {
   const [query, setQuery] = useState(criteria.q);
   const genres = useData('/games/genres');
   const games = useData('/games?' + new URLSearchParams(criteria), undefined, 'catalogue');
@@ -160,6 +160,7 @@ function Catalogue({ criteria, setCriteria }) {
       </form>
       {games.data && <p className="results" role="status">{games.data.total} {games.data.total === 1 ? 'game' : 'games'}</p>}
     </div>
+    {online && games.data?.cached && <Notice retry={games.reload}>Showing saved catalogue results.</Notice>}
     {games.data && games.error && <Notice error={games.error} retry={games.reload} />}
     {!games.data ? <Notice error={games.error} retry={games.error && games.reload} /> :
       games.data.items.length ? <section className="cards" aria-label="Game results">
@@ -606,7 +607,7 @@ function App() {
   const page = section === 'game' && id ? <GameDetail key={id} id={id} /> :
     section === 'backlogs' ? <Backlogs key={id ?? 'default'} id={id} /> :
       section === 'recommendations' ? <Recommendations /> :
-        <Catalogue criteria={criteria} setCriteria={setCriteria} />;
+        <Catalogue criteria={criteria} setCriteria={setCriteria} online={online} />;
   return <Session.Provider value={actions}>
     <a className="skip" href="#main" onClick={event => { event.preventDefault(); main.current.focus(); }}>Skip to content</a>
     <header className="topbar"><div className="shell masthead">

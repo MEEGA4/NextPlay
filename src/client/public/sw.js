@@ -46,10 +46,10 @@ self.addEventListener('message', event => {
   })().catch(() => {}));
 });
 
-async function offlineCatalogue(url) {
+async function offlineCatalogue(url, upstreamError) {
   const cache = await caches.open(CACHE);
   const saved = await cache.match(CATALOGUE);
-  if (!saved) return Response.json({ code: 'offline', message: 'Reconnect to save the catalogue for offline use.' }, { status: 503 });
+  if (!saved) return upstreamError ?? Response.json({ code: 'offline', message: 'Reconnect to save the catalogue for offline use.' }, { status: 503 });
   const games = await saved.json();
   if (url.pathname === GAMES + '/genres') {
     return Response.json([...new Set(games.map(game => game.genre))].sort((a, b) => a.localeCompare(b)));
@@ -64,7 +64,7 @@ async function offlineCatalogue(url) {
   const pageSize = Math.min(24, Math.max(1, Number(url.searchParams.get('pageSize')) || 12));
   const filtered = games.filter(game => (!genre || game.genre === genre) && (!query ||
     [game.title, ...game.platforms].some(value => value.toLowerCase().includes(query))));
-  return Response.json({ items: filtered.slice((page - 1) * pageSize, page * pageSize), page, pageSize, total: filtered.length });
+  return Response.json({ items: filtered.slice((page - 1) * pageSize, page * pageSize), page, pageSize, total: filtered.length, cached: true });
 }
 
 self.addEventListener('fetch', event => {
@@ -72,7 +72,10 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin || request.headers.has('Authorization')) return;
   if (url.pathname === GAMES || url.pathname === GAMES + '/genres' || /^\/api\/v1\/games\/[\da-f-]{36}$/.test(url.pathname)) {
-    event.respondWith(fetch(request).catch(() => offlineCatalogue(url)));
+    event.respondWith(fetch(request).then(
+      response => response.status === 503 ? offlineCatalogue(url, response) : response,
+      () => offlineCatalogue(url)
+    ));
   } else if (url.pathname === '/' && request.mode === 'navigate') {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE);
