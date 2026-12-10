@@ -37,6 +37,16 @@ From src, run npm run backlog and npm run gateway in separate terminals. The def
 
 The gateway uses CATALOG_URL and BACKLOG_URL to reach the services. The backlog service uses JWT_SECRET for signing tokens. Set a random secret of at least 32 bytes to keep sessions valid across restarts. Set WIKIDATA_ENABLED to 0 to demonstrate the local catalogue fallback. For a separate local model endpoint, set SMART_API_BASE_URL to its OpenAI-compatible /v1 URL.
 
+## Try the app
+
+1. Open **Sign in**, choose **Create an account**, and sign in with the new account.
+2. In **Catalogue**, select **Puzzle** as the genre and search for **Portal 2**. Open the game, create or choose a backlog, select **Nintendo Switch**, and add it.
+3. In **My backlogs**, edit Portal 2. Set it to **Playing**, give it **4 / 5**, and write a note. Save, reload, and select **Open progress** under **Resume playing** to reopen the editor.
+4. Return to **Catalogue** and set **Genre** back to **All genres** before searching for **Tunic**. Add it on Nintendo Switch and leave it **Planned**. In the backlog, **What to play next** can suggest Tunic, and **Export CSV** downloads the full list.
+5. In another browser profile, sign in with a second account and open the first account's backlog URL. The app reports that the list is unavailable.
+
+An online visit saves a public catalogue copy. If the catalogue service temporarily fails, NextPlay can show those saved results and offer **Retry**. Private lists remain behind sign-in.
+
 ## Try the API
 
 The [OpenAPI document](http://127.0.0.1:8080/openapi.json) describes the routes under /api/v1. Search for a game with GET /games?q=Portal%202. Register with POST /users, sign in with POST /auth/token, and use the returned bearer token for the backlog endpoints. The backlog service checks both the token and the list owner.
