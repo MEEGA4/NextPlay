@@ -1,0 +1,111 @@
+name: nextplay
+
+x-mongo: &mongo
+  image: mongo:8.0
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand({ping: 1}).ok ? 0 : 1)"]
+    interval: 3s
+    timeout: 5s
+    retries: 25
+    start_period: 5s
+
+x-node: &node
+  build:
+    context: ./src
+  image: nextplay-node:local
+  restart: unless-stopped
+
+services:
+  catalogue-db:
+    <<: *mongo
+    volumes: [catalogue-data:/data/db]
+    networks: [catalogue-data]
+
+  backlog-db:
+    <<: *mongo
+    volumes: [backlog-data:/data/db]
+    networks: [backlog-data]
+
+  catalogue:
+    build: ./src/catalog
+    restart: unless-stopped
+    environment:
+      MONGO_URL: mongodb://catalogue-db:27017
+      WIKIDATA_ENABLED: ${WIKIDATA_ENABLED:-1}
+      WIKIDATA_USER_AGENT: ${WIKIDATA_USER_AGENT:-}
+    depends_on:
+      catalogue-db:
+        condition: service_healthy
+    networks: [services, catalogue-data]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8001/health', timeout=2).close()"]
+      interval: 3s
+      timeout: 4s
+      retries: 20
+
+  backlog:
+    <<: *node
+    command: ["node", "backlog/server.mjs"]
+    environment:
+      HOST: 0.0.0.0
+      MONGO_URL: mongodb://backlog-db:27017
+      CATALOG_URL: http://catalogue:8001
+      JWT_SECRET: ${JWT_SECRET:-}
+    depends_on:
+      backlog-db:
+        condition: service_healthy
+      catalogue:
+        condition: service_healthy
+    networks: [services, backlog-data]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8002/health').then(r=>process.exit(r.ok ? 0 : 1)).catch(()=>process.exit(1))"]
+      interval: 3s
+      timeout: 4s
+      retries: 20
+
+  gateway:
+    <<: *node
+    command: ["node", "gateway/server.mjs"]
+    environment:
+      HOST: 0.0.0.0
+      CATALOG_URL: http://catalogue:8001
+      BACKLOG_URL: http://backlog:8002
+      SMART_API_BASE_URL: ${SMART_API_BASE_URL:-http://llm:8090/v1}
+      SMART_API_MODEL: ${SMART_API_MODEL:-nextplay-local}
+      SMART_API_KEY: ${SMART_API_KEY:-}
+    depends_on:
+      catalogue:
+        condition: service_healthy
+      backlog:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${NEXTPLAY_PORT:-8080}:8080"
+    networks: [services]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok ? 0 : 1)).catch(()=>process.exit(1))"]
+      interval: 3s
+      timeout: 6s
+      retries: 20
+
+  llm:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    profiles: [smart]
+    command: ["-hf", "Qwen/Qwen2.5-0.5B-Instruct-GGUF:Q4_K_M", "--alias", "nextplay-local", "--host",
+      "0.0.0.0", "--port", "8090", "--ctx-size", "4096", "--parallel", "1"]
+    environment:
+      LLAMA_CACHE: /models
+    networks: [services]
+    volumes: [smart-models:/models]
+
+networks:
+  services:
+  catalogue-data:
+    internal: true
+  backlog-data:
+    internal: true
+
+volumes:
+  catalogue-data:
+  backlog-data:
+  smart-models:
