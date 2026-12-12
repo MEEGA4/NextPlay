@@ -1,6 +1,7 @@
 const CACHE = 'nextplay-pwa-v2';
 const CATALOGUE = '/nextplay-offline-catalogue';
 const GAMES = '/api/v1/games';
+const OUTAGE_STATUSES = new Set([502, 503, 504]);
 
 async function saveCatalogue(cache) {
   const first = await fetch(GAMES + '?page=1&pageSize=24', { credentials: 'omit', cache: 'no-store' });
@@ -76,7 +77,7 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || url.origin !== self.location.origin || request.headers.has('Authorization')) return;
   if (url.pathname === GAMES || url.pathname === GAMES + '/genres' || /^\/api\/v1\/games\/[\da-f-]{36}$/.test(url.pathname)) {
     event.respondWith(fetch(request).then(
-      response => response.status === 503 ? offlineCatalogue(url, response) : response,
+      response => OUTAGE_STATUSES.has(response.status) ? offlineCatalogue(url, response) : response,
       () => offlineCatalogue(url)
     ));
   } else if (url.pathname === '/' && request.mode === 'navigate') {

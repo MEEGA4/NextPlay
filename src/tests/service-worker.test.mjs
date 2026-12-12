@@ -98,3 +98,18 @@ test('refresh replaces the snapshot only after every catalogue page succeeds', a
   await request.refresh();
   assert.deepEqual((await (await request('/api/v1/games')).json()).items, [tunic, portal]);
 });
+
+test('gateway errors use saved games and preserve the original response with no snapshot', async () => {
+  for (const status of [502, 504]) {
+    const fetch = async () => new Response('Gateway error', { status });
+    const saved = loadWorker({ fetch, savedGames: [portal] });
+    const recovered = await saved('/api/v1/games');
+    assert.equal(recovered.status, 200);
+    assert.deepEqual((await recovered.json()).items, [portal]);
+
+    const empty = loadWorker({ fetch });
+    const failure = await empty('/api/v1/games');
+    assert.equal(failure.status, status);
+    assert.equal(await failure.text(), 'Gateway error');
+  }
+});
