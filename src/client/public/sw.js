@@ -38,12 +38,15 @@ self.addEventListener('activate', event => {
   })());
 });
 
+let catalogueRefresh;
+
 self.addEventListener('message', event => {
   if (event.data !== 'save-catalogue') return;
-  event.waitUntil((async () => {
-    const cache = await caches.open(CACHE);
-    if (!(await cache.match(CATALOGUE))) await saveCatalogue(cache);
-  })().catch(() => {}));
+  catalogueRefresh ??= caches.open(CACHE)
+    .then(saveCatalogue)
+    .catch(() => {})
+    .finally(() => { catalogueRefresh = undefined; });
+  event.waitUntil(catalogueRefresh);
 });
 
 async function offlineCatalogue(url, upstreamError) {

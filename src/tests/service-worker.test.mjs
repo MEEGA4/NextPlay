@@ -13,21 +13,30 @@ function loadWorker({ fetch, savedGames }) {
   runInNewContext(workerCode, {
     URL, Response, fetch,
     caches: {
-      open: async () => ({ match: async () => savedGames && Response.json(savedGames) })
+      open: async () => ({
+        match: async () => savedGames && Response.json(savedGames),
+        put: async (_key, response) => { savedGames = await response.json(); }
+      })
     },
     self: {
       location: new URL(origin),
       addEventListener: (type, handler) => handlers.set(type, handler)
     }
   });
-  return function request(path, options) {
+  function request(path, options) {
     let result;
     handlers.get('fetch')({
       request: new Request(new URL(path, origin), options),
       respondWith: response => { result = response; }
     });
     return result;
+  }
+  request.refresh = () => {
+    let result;
+    handlers.get('message')({ data: 'save-catalogue', waitUntil: promise => { result = promise; } });
+    return result;
   };
+  return request;
 }
 
 const upstreamUnavailable = () => Response.json({
@@ -72,4 +81,20 @@ test('authenticated requests and private lists bypass the service worker', () =>
   const request = loadWorker({ fetch: () => { throw new Error('Private request was intercepted'); }, savedGames: [portal] });
   assert.equal(request('/api/v1/games', { headers: { Authorization: 'Bearer test' } }), undefined);
   assert.equal(request('/api/v1/backlogs'), undefined);
+});
+
+test('refresh replaces the snapshot only after every catalogue page succeeds', async () => {
+  let secondPage = false;
+  const request = loadWorker({ savedGames: [portal], fetch: async input => {
+    if (typeof input !== 'string') return upstreamUnavailable();
+    if (input.includes('page=1')) return Response.json({ items: [tunic], pageSize: 1, total: 2 });
+    return secondPage ? Response.json({ items: [portal] }) : upstreamUnavailable();
+  } });
+
+  await request.refresh();
+  assert.deepEqual((await (await request('/api/v1/games')).json()).items, [portal]);
+
+  secondPage = true;
+  await request.refresh();
+  assert.deepEqual((await (await request('/api/v1/games')).json()).items, [tunic, portal]);
 });
