@@ -640,6 +640,8 @@ function App() {
 createRoot(document.getElementById('app')).render(<App />);
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then(registration => {
-    registration.active?.postMessage('save-catalogue');
+    const refreshCatalogue = () => registration.active?.postMessage('save-catalogue');
+    window.addEventListener('online', refreshCatalogue);
+    if (navigator.onLine) refreshCatalogue();
   }).catch(error => console.warn('Offline support is unavailable.', error));
 }
