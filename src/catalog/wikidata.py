@@ -84,7 +84,7 @@ class Wikidata:
 
     def enrich(self, game):
         wikidata_id = game.wikidataId
-        if not wikidata_id:
+        if not wikidata_id or not self.enabled:
             return self.result(game)
         key = {"_id": str(game.id), "wikidataId": wikidata_id}
         with self.game_locks[game.id]:
@@ -93,7 +93,7 @@ class Wikidata:
             fetched_at = saved.get("fetchedAt")
             if fetched_at and now - fetched_at < CACHE_AGE:
                 return self.result(game, saved["metadata"], "cache", fetched_at)
-            if not self.enabled or saved.get("retryAfter", now) > now:
+            if saved.get("retryAfter", now) > now:
                 return self.result(game)
             source = {**key, "provider": "Wikidata", "sourceUrl": ENTITY_PAGE + wikidata_id}
             try:
