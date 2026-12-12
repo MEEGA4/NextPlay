@@ -1,6 +1,8 @@
-node_modules
-client/dist
-.venv
+**/node_modules
 **/__pycache__
+**/.venv
+tests
+**/dist
+*.log
 .env
 .env.*

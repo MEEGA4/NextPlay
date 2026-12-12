@@ -45,10 +45,16 @@ The gateway uses CATALOG_URL and BACKLOG_URL to reach the services. The backlog 
 4. Return to **Catalogue** and set **Genre** back to **All genres** before searching for **Tunic**. Add it on Nintendo Switch and leave it **Planned**. In the backlog, **What to play next** can suggest Tunic, and **Export CSV** downloads the full list.
 5. In another browser profile, sign in with a second account and open the first account's backlog URL. The app reports that the list is unavailable.
 
-An online visit saves a public catalogue copy. If the catalogue service temporarily fails, NextPlay can show those saved results and offer **Retry**. Private lists remain behind sign-in.
+An online visit saves a public catalogue copy. To check offline browsing, open NextPlay online first, then switch the browser's network setting to **Offline** and search for a game. On reconnect, the current search and the saved catalogue update automatically. If the catalogue or gateway is temporarily unavailable while the browser is online, NextPlay can show saved results and offer **Retry**. Private lists and edits require a live connection.
 
 ## Try the API
 
 The [OpenAPI document](http://127.0.0.1:8080/openapi.json) describes the routes under /api/v1. Search for a game with GET /games?q=Portal%202. Register with POST /users, sign in with POST /auth/token, and use the returned bearer token for the backlog endpoints. The backlog service checks both the token and the list owner.
 
-With the stack running, execute npm test from src. The tests create sample accounts and lists, so use a separate test database. Set NEXTPLAY_URL if you changed the gateway address.
+With the stack running, run `npm test` from `src`. The tests check the live API against OpenAPI, exercise account and list ownership, and cover dependency failures and offline requests. The integration tests create sample accounts and lists. Use a separate test database and set `NEXTPLAY_URL` if you changed the gateway address.
+
+To verify the Wikidata cache and local fallback without a running stack, use the Python virtual environment and run this from the repository root:
+
+```sh
+python -m unittest discover -s src/catalog
+```
