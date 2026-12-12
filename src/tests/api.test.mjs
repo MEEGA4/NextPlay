@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
+import Ajv2020 from 'ajv/dist/2020.js';
 
 const origin = process.env.NEXTPLAY_URL ?? 'http://127.0.0.1:8080';
 const password = 'Test-only nextplay password';
@@ -50,6 +51,30 @@ test('catalogue and published OpenAPI', async () => {
   await api('/games?page=0', { expect: 422 });
   const item = await api(`/games/${items[0].id}`);
   assert.equal(item.title, 'Portal 2');
+});
+
+test('published response schemas match the catalogue and authorized backlog view', async () => {
+  const { paths, components } = await request('/openapi.json');
+  const validator = new Ajv2020({ allErrors: true, strict: false, validateFormats: false });
+  function conforms(path, status, data) {
+    const schema = paths[path].get.responses[status].content['application/json'].schema;
+    const validate = validator.compile({ ...schema, components });
+    assert.ok(validate(data), JSON.stringify(validate.errors));
+  }
+
+  const catalogue = await api('/games?q=Portal+2');
+  conforms('/games', 200, catalogue);
+  const [game] = catalogue.items;
+  conforms('/games/{gameId}', 200, await api('/games/' + game.id));
+
+  const token = await newAccount();
+  const { id } = await api('/backlogs', { method: 'POST', token, body: { name: 'Contract check' }, expect: 201 });
+  await api('/backlogs/' + id + '/items', {
+    method: 'POST', token, body: { gameId: game.id, platform: 'PC' }, expect: 201
+  });
+  const path = '/backlogs/' + id + '/view';
+  conforms('/backlogs/{backlogId}/view', 200, await api(path, { token }));
+  conforms('/backlogs/{backlogId}/view', 401, await api(path, { expect: 401 }));
 });
 
 test('owner can manage lists while another account has no access', async () => {
