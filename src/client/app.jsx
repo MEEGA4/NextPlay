@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { api } from './api.js';
 import logo from './assets/nextplay.png';
@@ -17,6 +17,7 @@ function useData(path, token, scope = path) {
   const [result, setResult] = useState(null);
   const [lastSuccess, setLastSuccess] = useState(null);
   const [revision, refresh] = useState(0);
+  const reload = useCallback(() => refresh(previous => previous + 1), []);
   useEffect(() => {
     if (!path) return;
     const controller = new AbortController();
@@ -36,7 +37,7 @@ function useData(path, token, scope = path) {
     (!error || error.status === 503 || error.status === 0);
   return { data: (settled ? result.data : undefined) ?? (keepLast ? lastSuccess.data : undefined), error,
     dataPath: settled && result.data !== undefined ? path : keepLast ? lastSuccess.path : undefined,
-    reload: () => refresh(previous => previous + 1) };
+    reload };
 }
 
 function Heading({ title, children, compact }) {
@@ -141,6 +142,13 @@ function Catalogue({ criteria, setCriteria, online }) {
   const [query, setQuery] = useState(criteria.q);
   const genres = useData('/games/genres');
   const games = useData('/games?' + new URLSearchParams(criteria), undefined, 'catalogue');
+  const reloadGames = games.reload;
+  const reloadGenres = genres.reload;
+  useEffect(() => {
+    const recover = () => { reloadGames(); reloadGenres(); };
+    window.addEventListener('online', recover);
+    return () => window.removeEventListener('online', recover);
+  }, [reloadGames, reloadGenres]);
   return <>
     <Heading title="Game catalogue">Find games across PC and consoles and add them to your private backlog.</Heading>
     <div className="toolbar">
