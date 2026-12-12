@@ -34,7 +34,7 @@ function useData(path, token, scope = path) {
   const settled = result && result.path === path && result.token === token && result.revision === revision;
   const error = settled ? result.error : undefined;
   const keepLast = path && lastSuccess?.scope === scope && lastSuccess.token === token &&
-    (!error || error.status === 503 || error.status === 0);
+    (!error || [0, 502, 503, 504].includes(error.status));
   return { data: (settled ? result.data : undefined) ?? (keepLast ? lastSuccess.data : undefined), error,
     dataPath: settled && result.data !== undefined ? path : keepLast ? lastSuccess.path : undefined,
     reload };

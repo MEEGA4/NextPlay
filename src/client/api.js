@@ -18,7 +18,13 @@ export async function api(path, { method = 'GET', body, token, signal, csv = fal
   }
   if (response.status === 204) return null;
   if (response.ok && csv) return response.blob();
-  const data = await response.json();
-  if (!response.ok) throw new RequestError(response.status, data.message ?? 'Something went wrong. Try again.');
+  let data;
+  try {
+    data = await response.json();
+  } catch (error) {
+    if (error.name === 'AbortError') throw error;
+    throw new RequestError(response.status, 'NextPlay returned an unreadable response. Try again.');
+  }
+  if (!response.ok) throw new RequestError(response.status, data?.message ?? 'Something went wrong. Try again.');
   return data;
 }
