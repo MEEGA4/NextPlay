@@ -135,7 +135,8 @@ function ActionForm({ run, children, className, purpose }) {
     catch (failure) { if (!handleError(failure)) setError(failure.message); }
     finally { setBusy(false); }
   }
-  return <form className={className} data-form={purpose} onSubmit={submit}>{children(busy, error)}</form>;
+  return <form className={className} data-form={purpose} aria-busy={busy || undefined}
+    onSubmit={submit}>{children(busy, error)}</form>;
 }
 
 function Catalogue({ criteria, setCriteria, online }) {
@@ -491,7 +492,7 @@ function Modal({ modal }) {
 
   return <dialog ref={ref} aria-labelledby="dialog-title" onCancel={event => {
     event.preventDefault();
-    setModal(null);
+    if (!event.currentTarget.querySelector('form[aria-busy="true"]')) setModal(null);
   }}>
     <div id="dialog-content">
       <h2 id="dialog-title">{title}</h2>
