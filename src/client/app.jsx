@@ -155,7 +155,9 @@ function Catalogue({ criteria, setCriteria, online }) {
     <div className="toolbar">
       <form className="search" onSubmit={event => {
         event.preventDefault();
-        setCriteria({ ...criteria, q: query.trim(), page: 1 });
+        const q = query.trim();
+        if (q === criteria.q && criteria.page === 1) reloadGames();
+        else setCriteria({ ...criteria, q, page: 1 });
       }}>
         <label>Search by title or platform <input type="search" value={query} maxLength={80}
           placeholder="e.g. Portal 2 or Nintendo Switch" onChange={event => setQuery(event.target.value)} /></label>
