@@ -14,6 +14,8 @@ async function saveCatalogue(cache) {
     if (!response.ok) return;
     items.push(...(await response.json()).items);
   }
+  // A changing catalogue can shift items between pages while we read them.
+  if (items.length !== data.total || new Set(items.map(game => game.id)).size !== items.length) return;
   await cache.put(CATALOGUE, Response.json(items));
 }
 

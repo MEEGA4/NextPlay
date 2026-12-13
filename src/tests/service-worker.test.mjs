@@ -113,3 +113,12 @@ test('gateway errors use saved games and preserve the original response with no 
     assert.equal(await failure.text(), 'Gateway error');
   }
 });
+
+test('duplicate items across catalogue pages leave the previous snapshot intact', async () => {
+  const request = loadWorker({ savedGames: [tunic], fetch: async input => {
+    if (typeof input !== 'string') return upstreamUnavailable();
+    return Response.json({ items: [portal], pageSize: 1, total: 2 });
+  } });
+  await request.refresh();
+  assert.deepEqual((await (await request('/api/v1/games')).json()).items, [tunic]);
+});
