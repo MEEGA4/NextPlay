@@ -138,6 +138,24 @@ test('owner can manage lists while another account has no access', async () => {
   await api(path, { method: 'DELETE', token: first, expect: 204 });
 });
 
+test('the gateway keeps private responses out of browser caches', async () => {
+  const token = await newAccount();
+  const response = await fetch(origin + '/api/v1/backlogs', {
+    headers: { Authorization: 'Bearer ' + token }
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await response.json(), []);
+
+  const expired = await fetch(origin + '/api/v1/backlogs', {
+    headers: { Authorization: 'Bearer invalid-token' }
+  });
+  assert.equal(expired.status, 401);
+  assert.equal(expired.headers.get('www-authenticate'), 'Bearer');
+  assert.equal(expired.headers.get('cache-control'), 'no-store');
+  assert.equal((await expired.json()).code, 'invalid_token');
+});
+
 test('private backlog filters, progress summary and suggestions apply to the full list', async () => {
   const token = await newAccount();
   const other = await newAccount();
