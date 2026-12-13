@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock, patch
+from urllib.error import URLError
 from uuid import UUID
 
 from wikidata import Wikidata
@@ -41,3 +42,22 @@ class WikidataFallbackTests(TestCase):
         self.assertEqual(result.wikidataFields, ["description"])
         self.cache.find_one.assert_called_once_with({"_id": str(self.game.id), "wikidataId": "Q279446"})
         fetch.assert_not_called()
+
+    @patch.dict("os.environ", {"WIKIDATA_ENABLED": "1"})
+    @patch("wikidata.fetch_entity", side_effect=URLError("Wikidata unavailable"))
+    def test_outage_returns_local_metadata_and_delays_retries(self, fetch):
+        self.cache.find_one.return_value = None
+
+        def store_retry(_key, document, *, upsert):
+            self.assertTrue(upsert)
+            self.cache.find_one.return_value = document
+
+        self.cache.replace_one.side_effect = store_retry
+        source = Wikidata(self.cache)
+        for _ in range(2):
+            result = source.enrich(self.game)
+            self.assertEqual(result.status, "local")
+            self.assertEqual(result.label, self.game.title)
+            self.assertEqual(result.description, self.game.description)
+        fetch.assert_called_once_with("Q279446", source.user_agent)
+        self.cache.replace_one.assert_called_once()
