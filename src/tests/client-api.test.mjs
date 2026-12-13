@@ -16,3 +16,18 @@ test('API error messages and aborted response bodies are preserved', async t => 
   fetch.mock.mockImplementation(async () => ({ status: 200, json: async () => { throw aborted; } }));
   await assert.rejects(api('/games'), error => error === aborted);
 });
+
+test('a CSV export accepts CSV and rejects a successful HTML response', async t => {
+  const csv = 'Game,Platform';
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(csv, {
+    headers: { 'Content-Type': 'text/csv; charset=utf-8' }
+  }));
+  const options = { csv: true, token: 'test-token' };
+  const path = '/backlogs/list/export.csv';
+  assert.equal(await (await api(path, options)).text(), csv);
+
+  fetch.mock.mockImplementation(async () => new Response('<html>Maintenance</html>', {
+    headers: { 'Content-Type': 'text/html' }
+  }));
+  await assert.rejects(api(path, options), { status: 200, message: 'NextPlay did not return a CSV file. Try again.' });
+});

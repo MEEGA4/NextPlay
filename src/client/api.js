@@ -16,8 +16,14 @@ export async function api(path, { method = 'GET', body, token, signal, csv = fal
     if (error.name === 'AbortError') throw error;
     throw new RequestError(0, 'Could not reach NextPlay. Check the connection and try again.');
   }
+  if (response.ok && csv) {
+    const mediaType = response.headers.get('Content-Type')?.split(';', 1)[0].trim().toLowerCase();
+    if (mediaType !== 'text/csv') {
+      throw new RequestError(response.status, 'NextPlay did not return a CSV file. Try again.');
+    }
+    return response.blob();
+  }
   if (response.status === 204) return null;
-  if (response.ok && csv) return response.blob();
   let data;
   try {
     data = await response.json();
