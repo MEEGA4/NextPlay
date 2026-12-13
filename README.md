@@ -35,7 +35,20 @@ npm run build
 
 From src, run npm run backlog and npm run gateway in separate terminals. The default ports are 8002 and 8080. Open the same application and Swagger URLs as above. In PowerShell, use npm.cmd if the npm script alias is blocked.
 
-The gateway uses CATALOG_URL and BACKLOG_URL to reach the services. The backlog service uses JWT_SECRET for signing tokens. Set a random secret of at least 32 bytes to keep sessions valid across restarts. Set WIKIDATA_ENABLED to 0 to demonstrate the local catalogue fallback. For a separate local model endpoint, set SMART_API_BASE_URL to its OpenAI-compatible /v1 URL.
+## Configuration and data sources
+
+For Compose, set overrides in the shell or in an untracked `.env` file at the repository root. For a native run, set each variable in the terminal that starts the corresponding service.
+
+| Variable | Service | Purpose |
+| --- | --- | --- |
+| `MONGO_URL` | Catalogue and backlog, native runs | Defaults to `mongodb://127.0.0.1:27017`. The services use `nextplay_catalog` and `nextplay_backlog` respectively. Compose configures both connections. |
+| `CATALOG_URL`, `BACKLOG_URL` | Node.js services, native runs | Override the catalogue and backlog addresses when they differ from ports 8001 and 8002. Compose resolves them by service name. |
+| `JWT_SECRET` | Backlog | Set a random value of at least 32 bytes to keep tokens valid across service restarts. Without this setting, the service creates a new signing key at startup. |
+| `WIKIDATA_ENABLED`, `WIKIDATA_USER_AGENT` | Catalogue | Wikidata enrichment is enabled by default. Set `WIKIDATA_ENABLED=0` to use local metadata, or configure the User-Agent of requests to Wikidata. |
+| `SMART_API_BASE_URL`, `SMART_API_MODEL`, `SMART_API_KEY` | Gateway | Configure an OpenAI-compatible endpoint ending in `/v1`, its model name and an optional bearer token. Compose's `smart` profile runs Qwen locally. |
+| `NEXTPLAY_PORT` | Compose | Change the published loopback port from 8080. Open the app and Swagger UI on the new port. |
+
+The initial catalogue ships with the source in [games.json](src/catalog/games.json). Artwork loads from Steam, Remedy and Nintendo. The game details show attribution links and the app can browse the local catalogue when external services are unavailable.
 
 ## Try the app
 
