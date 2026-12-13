@@ -492,9 +492,15 @@ function Modal({ modal }) {
     notify(rename ? 'Backlog renamed.' : 'Backlog created.');
   }
 
+  function dismiss() {
+    // Closing the native dialog restores focus before React unmounts it.
+    ref.current.close();
+    setModal(null);
+  }
+
   return <dialog ref={ref} aria-labelledby="dialog-title" onCancel={event => {
     event.preventDefault();
-    if (!event.currentTarget.querySelector('form[aria-busy="true"]')) setModal(null);
+    if (!event.currentTarget.querySelector('form[aria-busy="true"]')) dismiss();
   }}>
     <div id="dialog-content">
       <h2 id="dialog-title">{title}</h2>
@@ -513,7 +519,7 @@ function Modal({ modal }) {
           <button className={'button' + (kind === 'confirm' ? ' danger' : '')} disabled={busy}>
             {rename ? 'Save name' : kind === 'new-list' ? 'Create backlog' : title}
           </button>
-          <button type="button" className="button secondary" onClick={() => setModal(null)}
+          <button type="button" className="button secondary" onClick={dismiss}
             autoFocus={kind === 'confirm'} disabled={busy}>Cancel</button>
         </div>
         {auth && <button className="text-button" type="button" disabled={busy} onClick={() =>
