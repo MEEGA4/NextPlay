@@ -85,13 +85,12 @@ self.addEventListener('fetch', event => {
   } else if (url.pathname === '/' && request.mode === 'navigate') {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE);
-      try {
-        const response = await fetch(request);
-        if (response.ok) await cache.put('/', response.clone());
-        return response;
-      } catch {
-        return (await cache.match('/')) ?? Response.error();
+      const response = await fetch(request).catch(() => undefined);
+      if (response?.ok) await cache.put('/', response.clone());
+      if (!response || OUTAGE_STATUSES.has(response.status)) {
+        return (await cache.match('/')) ?? response ?? Response.error();
       }
+      return response;
     })());
   } else if (/^\/(assets|icons)\//.test(url.pathname) || url.pathname === '/manifest.webmanifest') {
     event.respondWith((async () => {

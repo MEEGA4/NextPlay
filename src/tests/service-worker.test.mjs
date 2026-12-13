@@ -8,14 +8,17 @@ const origin = 'http://127.0.0.1:8080';
 const portal = { id: 'adc2f356-d488-51cb-86f1-4545f11bfc41', title: 'Portal 2', genre: 'Puzzle', platforms: ['PC'] };
 const tunic = { id: '64b715cf-2bd2-4c36-ab4a-7130283fc651', title: 'Tunic', genre: 'Adventure', platforms: ['Nintendo Switch'] };
 
-function loadWorker({ fetch, savedGames }) {
+function loadWorker({ fetch, savedGames, savedShell }) {
   const handlers = new Map();
   runInNewContext(workerCode, {
     URL, Response, fetch,
     caches: {
       open: async () => ({
-        match: async () => savedGames && Response.json(savedGames),
-        put: async (_key, response) => { savedGames = await response.json(); }
+        match: async key => key === '/' ? savedShell && new Response(savedShell) : savedGames && Response.json(savedGames),
+        put: async (key, response) => {
+          if (key === '/') savedShell = await response.text();
+          else savedGames = await response.json();
+        }
       })
     },
     self: {
@@ -25,8 +28,10 @@ function loadWorker({ fetch, savedGames }) {
   });
   function request(path, options) {
     let result;
+    const { mode, ...init } = options ?? {};
+    const request = new Request(new URL(path, origin), init);
     handlers.get('fetch')({
-      request: new Request(new URL(path, origin), options),
+      request: mode === 'navigate' ? { url: request.url, method: request.method, headers: request.headers, mode } : request,
       respondWith: response => { result = response; }
     });
     return result;
@@ -121,4 +126,14 @@ test('duplicate items across catalogue pages leave the previous snapshot intact'
   } });
   await request.refresh();
   assert.deepEqual((await (await request('/api/v1/games')).json()).items, [tunic]);
+});
+
+test('navigation opens the saved app shell during a gateway outage', async () => {
+  const request = loadWorker({ fetch: async () => new Response('Gateway timeout', { status: 504 }), savedShell: '<main>NextPlay</main>' });
+  const result = await request('/', { mode: 'navigate' });
+  assert.equal(result.status, 200);
+  assert.equal(await result.text(), '<main>NextPlay</main>');
+
+  const empty = loadWorker({ fetch: async () => new Response('Gateway timeout', { status: 504 }) });
+  assert.equal((await empty('/', { mode: 'navigate' })).status, 504);
 });
