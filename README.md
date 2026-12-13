@@ -2,9 +2,11 @@
 
 NextPlay is a web app for organizing private video game backlogs on PC and consoles. Browse the catalogue, choose a platform, and keep track of each game's progress, rating, and notes. You can filter a list, resume a game, or export the whole list as CSV.
 
+The [five-slide presentation](presentation/NextPlay_Alejandro_Martinez_Final.pptx) describes the project, architecture, trade-offs and demo. The React PWA talks to a single Fastify gateway. FastAPI serves the catalogue, and Express manages accounts and private backlogs. The two services store data in separate MongoDB databases.
+
 ## Start with Docker Compose
 
-With Docker running, execute this from the repository root:
+With Docker Engine or Docker Desktop and the Compose plugin running, execute this from the repository root:
 
 ```sh
 docker compose up --build --wait
@@ -18,7 +20,7 @@ To enable the local recommendation model, start with docker compose --profile sm
 
 Install Node.js 24 and Python 3.12 or 3.13. Start MongoDB 8 on 127.0.0.1:27017, or set MONGO_URL in the catalogue and backlog terminals. The services use separate databases.
 
-In an active Python virtual environment, run the catalogue from the repository root:
+From the repository root, create a Python virtual environment with `python -m venv .venv`. Activate it with `source .venv/bin/activate` in Bash or `& .\.venv\Scripts\Activate.ps1` in PowerShell, then run the catalogue:
 
 ```sh
 python -m pip install -r src/catalog/requirements.txt
@@ -33,7 +35,7 @@ npm ci --ignore-scripts
 npm run build
 ```
 
-From src, run npm run backlog and npm run gateway in separate terminals. The default ports are 8002 and 8080. Open the same application and Swagger URLs as above. In PowerShell, use npm.cmd if the npm script alias is blocked.
+From `src`, run `npm run backlog` and `npm run gateway` in separate terminals. Start the catalogue before these two services. The default ports are 8002 and 8080. Open [NextPlay](http://127.0.0.1:8080) or [Swagger UI](http://127.0.0.1:8080/docs/). In PowerShell, use `npm.cmd` if the npm script alias is blocked.
 
 ## Configuration and data sources
 
