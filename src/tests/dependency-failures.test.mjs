@@ -58,6 +58,32 @@ test('model failures use a public game that matches the selected platform', asyn
   assert.equal(modelCalls, 2);
 });
 
+test('recommendations find a matching platform beyond the first catalogue page', async t => {
+  const games = Array.from({ length: 24 }, (_, index) => ({
+    title: 'PC game ' + (index + 1), genre: 'Puzzle', platforms: ['PC'], description: 'A PC puzzle game.'
+  }));
+  const match = {
+    title: 'Console puzzle', genre: 'Puzzle', platforms: ['Nintendo Switch'], description: 'A console puzzle game.'
+  };
+  const pageNumbers = [];
+  const catalogue = await serve(t, (request, response) => {
+    const { searchParams } = new URL(request.url, 'http://localhost');
+    const page = Number(searchParams.get('page') ?? 1);
+    pageNumbers.push(page);
+    json(response, 200, { items: page === 1 ? games : [match], page, pageSize: 24, total: 25 });
+  });
+  const savedModelUrl = process.env.SMART_API_BASE_URL;
+  delete process.env.SMART_API_BASE_URL;
+  t.after(() => {
+    if (savedModelUrl !== undefined) process.env.SMART_API_BASE_URL = savedModelUrl;
+  });
+
+  assert.deepEqual(await recommend(catalogue, { platform: 'Nintendo Switch' }), {
+    source: 'catalogue', recommendations: [{ game: match, reason: match.description }]
+  });
+  assert.deepEqual(pageNumbers, [1, 2]);
+});
+
 async function startGateway(t, catalogue, backlog) {
   const script = fileURLToPath(new URL('../gateway/server.mjs', import.meta.url));
   const child = spawn(process.execPath, [script], {
