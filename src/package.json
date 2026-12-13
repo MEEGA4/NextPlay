@@ -10,7 +10,8 @@
     "build": "vite build client",
     "gateway": "node gateway/server.mjs",
     "backlog": "node backlog/server.mjs",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "test:client": "node --test tests/client-api.test.mjs tests/service-worker.test.mjs"
   },
   "dependencies": {
     "@fastify/helmet": "13.2.0",

@@ -64,9 +64,9 @@ An online visit saves a public catalogue copy. To check offline browsing, open N
 
 The [OpenAPI document](http://127.0.0.1:8080/openapi.json) describes the routes under /api/v1. Search for a game with GET /games?q=Portal%202. Register with POST /users, sign in with POST /auth/token, and use the returned bearer token for the backlog endpoints. The backlog service checks both the token and the list owner.
 
-With the stack running, run `npm test` from `src`. The tests check the live API against OpenAPI, exercise account and list ownership, and cover dependency failures and offline requests. The integration tests create sample accounts and lists. Use a separate test database and set `NEXTPLAY_URL` if you changed the gateway address.
+Check that [the gateway is healthy](http://127.0.0.1:8080/health), then run `npm test` from `src` with the stack running. The tests check the live API against OpenAPI, exercise account and list ownership, and cover dependency failures and offline requests. The integration tests create sample accounts and lists. Use a separate test database and set `NEXTPLAY_URL` if you changed the gateway address.
 
-To verify the Wikidata cache and local fallback without a running stack, use the Python virtual environment and run this from the repository root:
+Run `npm run test:client` from `src` to check the client API wrapper and service worker without starting the services. To check the Wikidata cache and local fallback separately, run this from the repository root in the Python virtual environment:
 
 ```sh
 python -m unittest discover -s src/catalog
