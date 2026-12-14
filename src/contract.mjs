@@ -53,10 +53,17 @@ const errorDescriptions = {
   409: 'Duplicate account, duplicate item or backlog limit',
   413: 'Request body too large',
   422: 'Invalid input',
-  429: 'Too many authentication attempts',
+  429: 'Too many requests for this endpoint',
   500: 'Unexpected server error',
   503: 'Service unavailable'
 };
+
+const requestExamples = new Map([
+  [input.name, { name: 'Playing next' }],
+  [input.add, { gameId: 'adc2f356-d488-51cb-86f1-4545f11bfc41', platform: 'Nintendo Switch' }],
+  [input.edit, { status: 'playing', rating: 4, notes: 'Resume chapter three.' }],
+  [input.smart, { platform: 'Nintendo Switch', genre: 'Puzzle', mood: 'relax' }]
+]);
 
 function operation(summary, success, result, { parameters, body, secured = false, errors = [], media = 'application/json' } = {}) {
   const responses = {
@@ -66,7 +73,10 @@ function operation(summary, success, result, { parameters, body, secured = false
   for (const code of codes) responses[code] = { description: errorDescriptions[code], content: json(ref('Error')) };
   return {
     summary, parameters, security: secured ? [{ bearerAuth: [] }] : undefined, responses,
-    requestBody: body ? { required: true, content: json(body) } : undefined
+    requestBody: body ? {
+      required: true,
+      content: { 'application/json': { schema: body, example: requestExamples.get(body) } }
+    } : undefined
   };
 }
 

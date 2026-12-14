@@ -292,3 +292,26 @@ test('CSV export preserves quoted multiline notes, Unicode and unrated games', a
     ''
   ].join('\r\n'));
 });
+
+test('Swagger examples reproduce the Portal 2 walkthrough through the gateway', async () => {
+  const { paths } = await request('/openapi.json');
+  function example(path, method) {
+    return paths[path][method].requestBody.content['application/json'].example;
+  }
+
+  const token = await newAccount();
+  const { id } = await api('/backlogs', {
+    method: 'POST', token, body: example('/backlogs', 'post'), expect: 201
+  });
+  const path = '/backlogs/' + id;
+  const addition = example('/backlogs/{backlogId}/items', 'post');
+  await api(path + '/items', { method: 'POST', token, body: addition, expect: 201 });
+  const edit = example('/backlogs/{backlogId}/items/{gameId}', 'patch');
+  await api(path + '/items/' + addition.gameId, { method: 'PATCH', token, body: edit });
+
+  const view = await api(path + '/view', { token });
+  assert.equal(view.overview.resume.title, 'Portal 2');
+  assert.equal(view.overview.resume.notes, edit.notes);
+  assert.equal(view.overview.averageRating, edit.rating);
+  await api(path, { method: 'DELETE', token, expect: 204 });
+});
