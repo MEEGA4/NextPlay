@@ -52,6 +52,26 @@ def problem(status, code, message):
     return JSONResponse(status_code=status, content={"code": code, "message": message})
 
 
+def validate_catalogue(rows):
+    validated = {}
+    for row in rows:
+        seed = row.copy()
+        game_id = str(uuid5(NAMESPACE_URL, f'https://nextplay.local/games/{seed.pop("slug")}'))
+        if game_id in validated:
+            raise ValueError(f"Duplicate catalogue slug: {row['slug']}")
+        steam_app_id = seed.pop("steamAppId", None)
+        if steam_app_id is not None:
+            seed["artwork"] = {
+                "url": f"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{steam_app_id}/library_hero.jpg",
+                "sourceUrl": f"https://store.steampowered.com/app/{steam_app_id}/",
+            }
+        game = Game(id=game_id, **seed)
+        if not game.platforms or len(set(game.platforms)) != len(game.platforms):
+            raise ValueError(f"Expected distinct platforms for {game.title}")
+        validated[game_id] = game
+    return validated
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     with MongoClient(os.getenv("MONGO_URL", "mongodb://127.0.0.1:27017"),
@@ -60,15 +80,8 @@ async def lifespan(app: FastAPI):
         games = client["nextplay_catalog"]["games"]
         games.create_index([("title", 1), ("_id", 1)])
         imported_at = datetime.now(timezone.utc)
-        for seed in json.loads(Path(__file__).with_name("games.json").read_text(encoding="utf-8")):
-            game_id = str(uuid5(NAMESPACE_URL, f'https://nextplay.local/games/{seed.pop("slug")}'))
-            steam_app_id = seed.pop("steamAppId", None)
-            if steam_app_id is not None:
-                seed["artwork"] = {
-                    "url": f"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{steam_app_id}/library_hero.jpg",
-                    "sourceUrl": f"https://store.steampowered.com/app/{steam_app_id}/",
-                }
-            game = Game(id=game_id, **seed)
+        rows = json.loads(Path(__file__).with_name("games.json").read_text(encoding="utf-8"))
+        for game_id, game in validate_catalogue(rows).items():
             games.update_one({"_id": game_id}, {
                 "$set": game.model_dump(mode="json", exclude={"id"}),
                 "$setOnInsert": {"createdAt": imported_at},
