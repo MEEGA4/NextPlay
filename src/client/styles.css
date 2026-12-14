@@ -168,26 +168,38 @@ dialog .form-error { color: var(--error); }
 @media (max-width: 780px) {
   .shell { width: calc(100% - 36px); }
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .workspace { grid-template-columns: 175px minmax(0,1fr); gap: 15px; }
+  .workspace { grid-template-columns: minmax(0, 1fr); }
+  .lists { display: flex; flex-wrap: wrap; gap: 6px; }
+  .lists li { max-width: 100%; }
+  .lists a { margin: 0; padding-block: 8px; }
+  .smart-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .smart-controls .button { width: 100%; }
 }
-@media (max-width: 540px) {
-  .shell { width: calc(100% - 28px); }
+@media (max-width: 620px) {
   .masthead { flex-wrap: wrap; gap: 0; padding-top: 4px; min-height: 0; }
   .masthead nav { order: 3; width: 100%; gap: 17px; height: 40px; }
   .brand { width: 125px; }
   .brand img { width: 195px; margin-left: -37px; }
+  .entry-fields { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .entry-fields label:nth-child(3) { grid-column: 1 / -1; }
+}
+@media (max-width: 540px) {
+  .shell { width: calc(100% - 28px); }
   main { padding-block: 21px 42px; }
-  .workspace { grid-template-columns: minmax(0, 1fr); }
   .cards { grid-template-columns: minmax(0, 1fr); }
   .search { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; }
   .search label:first-child { grid-column: 1 / -1; }
   .search label:nth-child(2) { min-width: 0; }
   .search select { min-width: 0; }
   .card { min-height: 226px; }
-  .entry-fields { grid-template-columns: repeat(2, minmax(0,1fr)); }
-  .entry-fields label:nth-child(3) { grid-column: 1 / -1; }
   .detail { margin-top: 18px; }
   .smart-controls, .recommendation-pick { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 365px) {
+  .masthead nav { justify-content: space-between; gap: 6px; font-size: .9rem; }
+  .entry-fields { grid-template-columns: minmax(0, 1fr); }
+  .pagination { gap: 6px; }
+  .pagination .button { padding-inline: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .card-art .game-art { transition: none; }
