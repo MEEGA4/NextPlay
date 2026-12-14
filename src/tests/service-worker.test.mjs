@@ -146,3 +146,15 @@ test('offline title searches accept keyboard and typographic apostrophes', async
     assert.deepEqual((await response.json()).items, [game]);
   }
 });
+
+test('offline filters and pagination respect the catalogue limits', async () => {
+  const request = loadWorker({ fetch: async () => upstreamUnavailable(), savedGames: [portal, tunic] });
+  for (const params of ['page=0', 'page=1.5', 'page=10001', 'pageSize=25', 'pageSize=', 'q=' + 'a'.repeat(81),
+    'genre=' + 'a'.repeat(61)]) {
+    const response = await request('/api/v1/games?' + params);
+    assert.equal(response.status, 422, params);
+    assert.equal((await response.json()).code, 'invalid_input');
+  }
+  const response = await request('/api/v1/games?page=2&pageSize=1');
+  assert.deepEqual(await response.json(), { items: [tunic], page: 2, pageSize: 1, total: 2, cached: true });
+});

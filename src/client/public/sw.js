@@ -65,10 +65,20 @@ async function offlineCatalogue(url, upstreamError) {
     return game ? Response.json(game) : Response.json({ code: 'game_not_found', message: 'This game is not in the saved catalogue.' }, { status: 404 });
   }
   const normalize = value => value.toLowerCase().replaceAll('\u2019', "'");
-  const query = normalize(url.searchParams.get('q')?.trim() ?? '');
-  const genre = url.searchParams.get('genre')?.trim();
-  const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
-  const pageSize = Math.min(24, Math.max(1, Number(url.searchParams.get('pageSize')) || 12));
+  const params = url.searchParams;
+  const rawQuery = params.get('q') ?? '';
+  const rawGenre = params.get('genre') ?? '';
+  const page = Number(params.get('page') ?? 1);
+  const pageSize = Number(params.get('pageSize') ?? 12);
+  if (!Number.isInteger(page) || page < 1 || page > 10000 ||
+      !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 24 ||
+      [...rawQuery].length > 80 || [...rawGenre].length > 60) {
+    return Response.json({
+      code: 'invalid_input', message: 'Check the game ID or search parameters.'
+    }, { status: 422 });
+  }
+  const query = normalize(rawQuery.trim());
+  const genre = rawGenre.trim();
   const filtered = games.filter(game => (!genre || game.genre === genre) && (!query ||
     [game.title, ...game.platforms].some(value => normalize(value).includes(query))));
   return Response.json({ items: filtered.slice((page - 1) * pageSize, page * pageSize), page, pageSize, total: filtered.length, cached: true });
