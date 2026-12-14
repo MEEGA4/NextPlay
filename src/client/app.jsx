@@ -48,7 +48,7 @@ function Heading({ title, children, compact }) {
 
 function Notice({ error, retry, children }) {
   return <div className="notice" role={error ? 'alert' : undefined}>
-    <p>{error?.message ?? children ?? 'Loading…'}</p>
+    <p role={error ? undefined : 'status'}>{error?.message ?? children ?? 'Loading…'}</p>
     {retry && <button className="button secondary" onClick={retry}>Retry</button>}
   </div>;
 }
@@ -139,10 +139,17 @@ function ActionForm({ run, children, className, purpose }) {
     onSubmit={submit}>{children(busy, error)}</form>;
 }
 
+function GenreError({ retry }) {
+  return <div className="notice" role="alert">
+    <p>Genre choices are unavailable. You can still search without a genre.</p>
+    <button className="button secondary" onClick={retry}>Retry genres</button>
+  </div>;
+}
+
 function Catalogue({ criteria, setCriteria, online }) {
   const [query, setQuery] = useState(criteria.q);
   const genres = useData('/games/genres');
-  const games = useData('/games?' + new URLSearchParams(criteria), undefined, 'catalogue');
+  const games = useData('/games?' + new URLSearchParams(criteria));
   const reloadGames = games.reload;
   const reloadGenres = genres.reload;
   useEffect(() => {
@@ -161,7 +168,8 @@ function Catalogue({ criteria, setCriteria, online }) {
       }}>
         <label>Search by title or platform <input type="search" value={query} maxLength={80}
           placeholder="e.g. Portal 2 or Nintendo Switch" onChange={event => setQuery(event.target.value)} /></label>
-        <Select label="Genre" name="genre" values={genres.data ?? []} placeholder="All genres" value={criteria.genre}
+        <Select label="Genre" name="genre" values={filterChoices(genres.data ?? [], criteria.genre)}
+          placeholder="All genres" value={criteria.genre}
           onChange={event => setCriteria({ q: query.trim(), genre: event.target.value, page: 1 })} />
         <button className="button">Search</button>
         {(criteria.q || criteria.genre) && <button className="button secondary" type="button" onClick={() => {
@@ -171,7 +179,9 @@ function Catalogue({ criteria, setCriteria, online }) {
       </form>
       {games.data && <p className="results" role="status">{games.data.total} {games.data.total === 1 ? 'game' : 'games'}</p>}
     </div>
-    {online && games.data?.cached && <Notice retry={games.reload}>Showing saved catalogue results.</Notice>}
+    {genres.error && !games.error && <GenreError retry={reloadGenres} />}
+    {online && games.data?.cached && !games.error &&
+      <Notice retry={games.reload}>Showing saved catalogue results.</Notice>}
     {games.data && games.error && <Notice error={games.error} retry={games.reload} />}
     {!games.data ? <Notice error={games.error} retry={games.error && games.reload} /> :
       games.data.items.length ? <section className="cards" aria-label="Game results">
@@ -556,6 +566,7 @@ function Recommendations() {
   return <>
     <Heading title="What to play">Choose a platform, genre or mood to get a recommendation from the NextPlay catalogue.</Heading>
     <section className="recommendations">
+      {genres.error && <GenreError retry={genres.reload} />}
       <ActionForm className="smart-controls" run={async fields => {
         setResult(null);
         const body = Object.fromEntries(Object.entries(fields).filter(([, value]) => value));
