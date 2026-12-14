@@ -264,3 +264,31 @@ test('backlog summaries expose current counts without private item details', asy
   await api(path + '/' + game.id, { method: 'DELETE', token, expect: 204 });
   assert.ok((await api('/backlogs', { token })).every(row => row.itemCount === 0));
 });
+
+test('CSV export preserves quoted multiline notes, Unicode and unrated games', async () => {
+  const token = await newAccount();
+  const { id } = await api('/backlogs', { method: 'POST', token, body: { name: 'Export' }, expect: 201 });
+  const path = '/backlogs/' + id;
+  const { items: [portal] } = await api('/games?q=Portal+2');
+  const { items: [tunic] } = await api('/games?q=Tunic');
+  const added = [];
+  for (const game of [portal, tunic]) {
+    const body = { gameId: game.id, platform: 'PC' };
+    added.push(await api(path + '/items', { method: 'POST', token, body, expect: 201 }));
+  }
+  const notes = 'Chapter "A", room 2\nCaf\u00e9';
+  await api(path + '/items/' + portal.id, { method: 'PATCH', token, body: { notes, rating: 5 } });
+  const response = await fetch(origin + '/api/v1' + path + '/export.csv', {
+    headers: { Authorization: 'Bearer ' + token }
+  });
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-disposition'), /attachment; filename="nextplay-backlog.csv"/);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  const csv = Buffer.from(await response.arrayBuffer()).toString('utf8');
+  assert.equal(csv, [
+    '\uFEFF"Game","Platform","Status","Rating","Notes","Added at"',
+    '"Portal 2","PC","planned","5","Chapter ""A"", room 2\nCaf\u00e9","' + added[0].addedAt + '"',
+    '"Tunic","PC","planned","","","' + added[1].addedAt + '"',
+    ''
+  ].join('\r\n'));
+});
