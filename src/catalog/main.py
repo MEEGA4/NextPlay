@@ -124,7 +124,9 @@ def list_games(request: Request, q: str = Query(default="", max_length=80),
                genre: str = Query(default="", max_length=60)):
     query = {}
     if q.strip():
-        search = {"$regex": re.escape(q.strip()), "$options": "i"}
+        words = q.strip().replace("\u2019", "'").split("'")
+        pattern = "['\u2019]".join(re.escape(word) for word in words)
+        search = {"$regex": pattern, "$options": "i"}
         query = {"$or": [{"title": search}, {"platforms": search}]}
     if genre.strip():
         query["genre"] = genre.strip()

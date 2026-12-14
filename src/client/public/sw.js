@@ -64,12 +64,13 @@ async function offlineCatalogue(url, upstreamError) {
     const game = games.find(item => url.pathname === GAMES + '/' + item.id);
     return game ? Response.json(game) : Response.json({ code: 'game_not_found', message: 'This game is not in the saved catalogue.' }, { status: 404 });
   }
-  const query = url.searchParams.get('q')?.trim().toLowerCase();
+  const normalize = value => value.toLowerCase().replaceAll('\u2019', "'");
+  const query = normalize(url.searchParams.get('q')?.trim() ?? '');
   const genre = url.searchParams.get('genre')?.trim();
   const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
   const pageSize = Math.min(24, Math.max(1, Number(url.searchParams.get('pageSize')) || 12));
   const filtered = games.filter(game => (!genre || game.genre === genre) && (!query ||
-    [game.title, ...game.platforms].some(value => value.toLowerCase().includes(query))));
+    [game.title, ...game.platforms].some(value => normalize(value).includes(query))));
   return Response.json({ items: filtered.slice((page - 1) * pageSize, page * pageSize), page, pageSize, total: filtered.length, cached: true });
 }
 

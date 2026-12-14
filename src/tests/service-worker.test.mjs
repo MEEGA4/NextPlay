@@ -137,3 +137,12 @@ test('navigation opens the saved app shell during a gateway outage', async () =>
   const empty = loadWorker({ fetch: async () => new Response('Gateway timeout', { status: 504 }) });
   assert.equal((await empty('/', { mode: 'navigate' })).status, 504);
 });
+
+test('offline title searches accept keyboard and typographic apostrophes', async () => {
+  const game = { ...portal, title: 'Baldur\u2019s Gate 3' };
+  const request = loadWorker({ fetch: async () => upstreamUnavailable(), savedGames: [game] });
+  for (const q of ["Baldur's", 'BALDUR\u2019S']) {
+    const response = await request('/api/v1/games?' + new URLSearchParams({ q }));
+    assert.deepEqual((await response.json()).items, [game]);
+  }
+});

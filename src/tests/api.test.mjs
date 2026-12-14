@@ -234,3 +234,12 @@ test('Wikidata metadata uses the stored game ID and always returns usable catalo
   }
   await api('/games/' + randomUUID() + '/wikidata', { expect: 404 });
 });
+
+test('catalogue title searches tolerate keyboard apostrophes and keep punctuation literal', async () => {
+  for (const q of ["Baldur's Gate", 'Baldur\u2019s Gate']) {
+    const { items } = await api('/games?' + new URLSearchParams({ q }));
+    assert.deepEqual(items.map(game => game.title), ['Baldur\u2019s Gate 3']);
+  }
+  const literal = await api('/games?' + new URLSearchParams({ q: "Baldur's.*" }));
+  assert.equal(literal.total, 0);
+});
