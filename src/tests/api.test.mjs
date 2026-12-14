@@ -243,3 +243,24 @@ test('catalogue title searches tolerate keyboard apostrophes and keep punctuatio
   const literal = await api('/games?' + new URLSearchParams({ q: "Baldur's.*" }));
   assert.equal(literal.total, 0);
 });
+
+test('backlog summaries expose current counts without private item details', async () => {
+  const token = await newAccount();
+  const lists = [];
+  for (const name of ['Weekend', 'Next month']) {
+    lists.push(await api('/backlogs', { method: 'POST', token, body: { name }, expect: 201 }));
+  }
+  const { items: [game] } = await api('/games?q=Portal+2');
+  const path = '/backlogs/' + lists[0].id + '/items';
+  await api(path, { method: 'POST', token, body: { gameId: game.id, platform: 'PC' }, expect: 201 });
+  await api(path + '/' + game.id, { method: 'PATCH', token, body: { notes: 'Only in the full list' } });
+
+  const summaries = await api('/backlogs', { token });
+  assert.equal(summaries.length, 2);
+  for (const { id, name, createdAt } of lists) {
+    const itemCount = id === lists[0].id ? 1 : 0;
+    assert.deepEqual(summaries.find(row => row.id === id), { id, name, createdAt, itemCount });
+  }
+  await api(path + '/' + game.id, { method: 'DELETE', token, expect: 204 });
+  assert.ok((await api('/backlogs', { token })).every(row => row.itemCount === 0));
+});

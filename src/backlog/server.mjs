@@ -72,7 +72,6 @@ function ownerFilter(req) {
 const itemView = item => ({ ...item, platform: item.platform ?? null });
 const view = ({ _id, name, createdAt, items }) => ({ id: _id, name, createdAt, items: items.map(itemView) });
 
-const summary = ({ _id, name, createdAt, items }) => ({ id: _id, name, createdAt, itemCount: items.length });
 const userProfile = ({ _id, email }) => ({ id: _id, email });
 
 app.get('/health', async (_req, res) => {
@@ -115,8 +114,12 @@ for (const param of ['backlogId', 'gameId']) {
 }
 
 app.get('/v1/backlogs', async (req, res) => {
-  const rows = await lists.find({ ownerId: req.userId }).sort({ createdAt: 1 }).toArray();
-  res.json(rows.map(summary));
+  const summaries = await lists.aggregate([
+    { $match: { ownerId: req.userId } },
+    { $sort: { createdAt: 1, _id: 1 } },
+    { $project: { _id: 0, id: '$_id', name: 1, createdAt: 1, itemCount: { $size: '$items' } } }
+  ]).toArray();
+  res.json(summaries);
 });
 
 app.post('/v1/backlogs', body(input.name), async (req, res) => {
