@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readSession, storeSession } from '../client/session.js';
 import { api, RequestError } from '../client/api.js';
 
 test('a non-JSON gateway failure retains its status and uses a readable message', async t => {
@@ -30,4 +31,34 @@ test('a CSV export accepts CSV and rejects a successful HTML response', async t 
     headers: { 'Content-Type': 'text/html' }
   }));
   await assert.rejects(api(path, options), { status: 200, message: 'NextPlay did not return a CSV file. Try again.' });
+});
+
+test('session restore ignores damaged data and supports sign-out', t => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+  t.after(() => {
+    if (descriptor) Object.defineProperty(globalThis, 'sessionStorage', descriptor);
+    else delete globalThis.sessionStorage;
+  });
+  const session = { accessToken: 'test-token', user: { id: 'owner', email: 'owner@example.test' } };
+  let saved = '{';
+  const storage = {
+    getItem: () => saved,
+    setItem: (_key, value) => { saved = value; },
+    removeItem: () => { saved = null; }
+  };
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: storage });
+  assert.equal(readSession(), null);
+  saved = JSON.stringify({ user: session.user });
+  assert.equal(readSession(), null);
+  storeSession(session);
+  assert.deepEqual(readSession(), session);
+  storeSession(null);
+  assert.equal(readSession(), null);
+
+  Object.defineProperty(globalThis, 'sessionStorage', {
+    configurable: true, get() { throw new DOMException('Storage blocked', 'SecurityError'); }
+  });
+  assert.equal(readSession(), null);
+  assert.doesNotThrow(() => storeSession(session));
+  assert.doesNotThrow(() => storeSession(null));
 });

@@ -1,11 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { api } from './api.js';
+import { readSession, storeSession } from './session.js';
 import logo from './assets/nextplay.png';
 import './styles.css';
 
 const Session = createContext();
-const sessionKey = 'nextplay-session';
 const statuses = { planned: 'Planned', playing: 'Playing', completed: 'Completed', dropped: 'Dropped' };
 const emptyBacklogFilters = { status: '', platform: '', genre: '' };
 const rateLabel = rating => rating == null ? 'Unrated' : rating + ' / 5';
@@ -562,7 +562,7 @@ function Recommendations() {
 
 function App() {
   const [route, setRoute] = useState(readRoute);
-  const [session, setSession] = useState(() => JSON.parse(sessionStorage.getItem(sessionKey)));
+  const [session, setSession] = useState(readSession);
   const [criteria, setCriteria] = useState({ q: '', genre: '', page: 1 });
   const [modal, setModal] = useState(null);
   const [feedback, setFeedback] = useState('');
@@ -595,12 +595,12 @@ function App() {
   }, []);
 
   function saveSession(value) {
+    storeSession(value);
     if (value) {
-      sessionStorage.setItem(sessionKey, JSON.stringify(value));
       for (const key of drafts.current.keys()) {
         if (!key.startsWith(value.user.id + '/')) drafts.current.delete(key);
       }
-    } else sessionStorage.removeItem(sessionKey);
+    }
     setSession(value);
   }
   function notify(message) {
