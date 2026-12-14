@@ -595,14 +595,21 @@ function App() {
   useEffect(() => {
     const routeChanged = () => { setRoute(readRoute()); main.current.focus(); };
     const updateNetwork = () => setOnline(navigator.onLine);
+    const warnBeforeLeaving = event => {
+      if (!drafts.current.size) return;
+      event.preventDefault();
+      event.returnValue = true;
+    };
     const installReady = event => { event.preventDefault(); setInstall(event); };
     const installed = () => setInstall(null);
+    window.addEventListener('beforeunload', warnBeforeLeaving);
     window.addEventListener('hashchange', routeChanged);
     window.addEventListener('online', updateNetwork);
     window.addEventListener('offline', updateNetwork);
     window.addEventListener('beforeinstallprompt', installReady);
     window.addEventListener('appinstalled', installed);
     return () => {
+      window.removeEventListener('beforeunload', warnBeforeLeaving);
       window.removeEventListener('hashchange', routeChanged);
       window.removeEventListener('online', updateNetwork);
       window.removeEventListener('offline', updateNetwork);
@@ -632,10 +639,22 @@ function App() {
     setModal({ kind: 'signin', notice: 'Your session expired. Sign in again to continue.' });
     return true;
   }
-  function signOut() {
+  function finishSignOut() {
     drafts.current.clear();
     saveSession(null);
+    setModal(null);
     notify('Signed out.');
+  }
+  function signOut() {
+    const count = drafts.current.size;
+    if (!count) return finishSignOut();
+    const scope = count === 1 ? 'one game' : count + ' games';
+    setModal({
+      kind: 'confirm',
+      title: 'Discard changes and sign out',
+      message: 'You have unsaved changes for ' + scope + '. Signing out will discard them.',
+      run: finishSignOut
+    });
   }
   const actions = { session, token, drafts, setModal, saveSession, notify, handleError,
     mutate: (path, method, body) => api(path, { method, body, token }) };
