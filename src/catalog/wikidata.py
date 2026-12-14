@@ -2,9 +2,9 @@ import json
 import os
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
+from http.client import HTTPException
 from threading import Lock
 from typing import Literal
-from urllib.error import URLError
 from urllib.request import Request, urlopen
 
 from pydantic import BaseModel, HttpUrl, TypeAdapter, ValidationError
@@ -98,7 +98,7 @@ class Wikidata:
             source = {**key, "provider": "Wikidata", "sourceUrl": ENTITY_PAGE + wikidata_id}
             try:
                 metadata = fetch_entity(wikidata_id, self.user_agent)
-            except (URLError, OSError, ValueError, KeyError, TypeError, AttributeError):
+            except (HTTPException, OSError, ValueError, KeyError, TypeError, AttributeError):
                 self.cache.replace_one({"_id": key["_id"]}, {
                     **saved, **source, "retryAfter": now + RETRY_DELAY,
                 }, upsert=True)

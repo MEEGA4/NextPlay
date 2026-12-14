@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from http.client import IncompleteRead
 from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock, patch
@@ -61,3 +62,25 @@ class WikidataFallbackTests(TestCase):
             self.assertEqual(result.description, self.game.description)
         fetch.assert_called_once_with("Q279446", source.user_agent)
         self.cache.replace_one.assert_called_once()
+
+    @patch.dict("os.environ", {"WIKIDATA_ENABLED": "1"})
+    @patch("wikidata.urlopen")
+    def test_interrupted_entity_download_uses_the_local_game(self, urlopen):
+        self.cache.find_one.return_value = None
+        response = urlopen.return_value.__enter__.return_value
+        response.read.side_effect = IncompleteRead(b"partial")
+        result = Wikidata(self.cache).enrich(self.game)
+        self.assertEqual(result.status, "local")
+        self.assertEqual(result.description, self.game.description)
+        self.assertEqual(result.wikidataFields, [])
+        self.assertIn("retryAfter", self.cache.replace_one.call_args.args[1])
+
+    @patch.dict("os.environ", {"WIKIDATA_ENABLED": "1"})
+    @patch("wikidata.fetch_entity", return_value={"label": "Portal II", "description": None})
+    def test_partial_metadata_identifies_only_the_remote_fields(self, fetch):
+        self.cache.find_one.return_value = None
+        result = Wikidata(self.cache).enrich(self.game)
+        self.assertEqual(result.label, "Portal II")
+        self.assertEqual(result.description, self.game.description)
+        self.assertEqual(result.wikidataFields, ["label"])
+        self.assertEqual(result.status, "wikidata")
