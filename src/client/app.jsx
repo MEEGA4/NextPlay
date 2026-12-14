@@ -228,19 +228,34 @@ function useSessionExpiry(error) {
   }, [session, error, handleError]);
 }
 
+function entryFields(item) {
+  return {
+    status: item.status,
+    platform: item.platform ?? '',
+    rating: item.rating == null ? '' : String(item.rating),
+    notes: item.notes
+  };
+}
+
 function GameEntry({ item, listId, open, onToggle, onRemove, onSave }) {
   const { session, drafts, mutate, notify } = useContext(Session);
   const key = session.user.id + '/' + listId + '/' + item.gameId;
   const [saved, setSaved] = useState(item);
-  const [draft, setDraft] = useState(() => drafts.current.get(key) ?? {
-    status: item.status, platform: item.platform ?? '', rating: item.rating ?? '', notes: item.notes
-  });
+  const [draft, setDraft] = useState(() => drafts.current.get(key) ?? entryFields(item));
+  const pending = drafts.current.has(key);
   const title = item.game.title;
   const editor = 'entry-editor-' + item.gameId;
   function edit(field, value) {
     const updated = { ...draft, [field]: value };
-    drafts.current.set(key, updated);
+    const original = entryFields(saved);
+    const changed = Object.keys(original).some(name => original[name] !== updated[name]);
+    if (changed) drafts.current.set(key, updated);
+    else drafts.current.delete(key);
     setDraft(updated);
+  }
+  function discard() {
+    drafts.current.delete(key);
+    setDraft(entryFields(saved));
   }
   return <article className="entry">
     <header className="section-head">
@@ -250,6 +265,7 @@ function GameEntry({ item, listId, open, onToggle, onRemove, onSave }) {
           <span aria-hidden="true">·</span><span>{rateLabel(saved.rating)}</span></p>
       </div>
       <div className="actions">
+        {pending && <span className="draft-label" role="status">Unsaved changes</span>}
         <span className="status" data-progress={saved.status}>{statuses[saved.status]}</span>
         <button className="button secondary compact entry-toggle" type="button" aria-expanded={open} aria-controls={editor}
           aria-label={(open ? 'Close ' : 'Edit ') + title} onClick={onToggle}>{open ? 'Close' : 'Edit'}</button>
@@ -266,7 +282,7 @@ function GameEntry({ item, listId, open, onToggle, onRemove, onSave }) {
         onSave();
         notify('Changes saved.');
       }}>{(busy, error) => <>
-        <div className="entry-fields">
+        <fieldset className="entry-fields" disabled={busy} aria-label="Game progress">
           <Select label="Status" name="status" values={Object.entries(statuses)} value={draft.status}
             data-progress={draft.status} onChange={event => edit('status', event.target.value)} />
           <Select label="Platform" name="platform" values={item.snapshot.platforms} value={draft.platform}
@@ -276,10 +292,12 @@ function GameEntry({ item, listId, open, onToggle, onRemove, onSave }) {
             placeholder="Unrated" value={draft.rating} onChange={event => edit('rating', event.target.value)} />
           <label>Private notes <textarea rows="2" maxLength={2000} placeholder="Where did you leave off?"
             value={draft.notes} onChange={event => edit('notes', event.target.value)} /></label>
-        </div>
+        </fieldset>
         <p className="form-error" role="alert">{error}</p>
         <div className="actions">
-          <button className="button" disabled={busy}>Save changes</button>
+          <button className="button" disabled={busy || !pending}>{busy ? 'Saving...' : 'Save changes'}</button>
+          {pending && <button className="button secondary" type="button" disabled={busy}
+            onClick={discard}>Discard changes</button>}
           <button className="button secondary" type="button" onClick={onRemove} disabled={busy}>Remove game</button>
         </div>
       </>}</ActionForm>

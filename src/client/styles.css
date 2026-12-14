@@ -138,7 +138,8 @@ textarea { resize: vertical; min-height: 84px; }
 .entry-meta { display: flex; flex-wrap: wrap; gap: 0 7px; }
 .entry-toggle { min-width: 4.25rem; }
 .entry-editor { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
-.entry-fields { display: grid; grid-template-columns: 1fr 1.2fr .85fr; gap: 11px; margin-bottom: 12px; }
+.draft-label { color: #ffda92; font-size: .83rem; }
+.entry-fields { border: 0; min-width: 0; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr 1.2fr .85fr; gap: 11px; margin-bottom: 12px; }
 .entry-fields label:last-child { grid-column: 1 / -1; }
 [data-progress="planned"] { --progress-ink: #afccff; --progress-bg: #1b2941; --progress-border: #496d9d; }
 [data-progress="playing"] { --progress-ink: #ffda92; --progress-bg: #332619; --progress-border: #886634; }
