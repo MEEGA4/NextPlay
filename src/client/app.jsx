@@ -557,24 +557,23 @@ function Modal({ modal }) {
   </dialog>;
 }
 
-const platforms = ['PC', 'Nintendo Switch', 'Nintendo Switch 2', 'PlayStation 3', 'PlayStation 4', 'PlayStation 5',
-  'Wii U', 'Xbox 360', 'Xbox One', 'Xbox Series'];
-
 function Recommendations() {
+  const platforms = useData('/games/platforms');
   const genres = useData('/games/genres');
   const [result, setResult] = useState(null);
   return <>
     <Heading title="What to play">Choose a platform, genre or mood to get a recommendation from the NextPlay catalogue.</Heading>
     <section className="recommendations">
+      {platforms.error && <Notice error={platforms.error} retry={platforms.reload} />}
       {genres.error && <GenreError retry={genres.reload} />}
       <ActionForm className="smart-controls" run={async fields => {
         setResult(null);
         const body = Object.fromEntries(Object.entries(fields).filter(([, value]) => value));
         setResult(await api('/smart/recommendations', { method: 'POST', body }));
       }}>{(busy, error) => <>
-        <Select label="Platform" name="platform" values={platforms} placeholder="Any platform" />
-        <Select label="Genre" name="genre" values={genres.data ?? []} placeholder="Any genre" />
-        <Select label="Mood" name="mood" values={[['story', 'An immersive story'], ['challenge', 'A challenge'],
+        <Select label="Platform" name="platform" values={platforms.data ?? []} placeholder="Any platform" disabled={busy || !platforms.data} />
+        <Select label="Genre" name="genre" values={genres.data ?? []} placeholder="Any genre" disabled={busy || !genres.data} />
+        <Select label="Mood" name="mood" disabled={busy} values={[['story', 'An immersive story'], ['challenge', 'A challenge'],
           ['relax', 'Something relaxed'], ['co-op', 'Something to play together']]} placeholder="Any mood" />
         <button className="button" disabled={busy}>{busy ? 'Finding a game…' : 'Recommend a game'}</button>
         <p className="form-error" role="alert">{error}</p>

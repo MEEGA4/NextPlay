@@ -96,6 +96,7 @@ export const openapi = {
         query('page', page), query('pageSize', size(24, 12))], errors: [422]
     }) },
     '/games/genres': { get: operation('List catalogue genres', 200, array(str)) },
+    '/games/platforms': { get: operation('List platforms represented in the catalogue', 200, array(str)) },
     '/smart/recommendations': { post: operation('Recommend a game from the catalogue', 200, ref('Recommendations'), {
       body: input.smart, errors: [422, 429]
     }) },

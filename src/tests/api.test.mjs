@@ -315,3 +315,19 @@ test('Swagger examples reproduce the Portal 2 walkthrough through the gateway', 
   assert.equal(view.overview.averageRating, edit.rating);
   await api(path, { method: 'DELETE', token, expect: 204 });
 });
+
+test('the public platform list covers all catalogue pages', async () => {
+  const contract = await request('/openapi.json');
+  assert.ok(contract.paths['/games/platforms'].get.responses[200]);
+  const platforms = new Set();
+  let page = 1;
+  while (true) {
+    const data = await api('/games?page=' + page);
+    for (const game of data.items) {
+      for (const platform of game.platforms) platforms.add(platform);
+    }
+    if (page * data.pageSize >= data.total) break;
+    page++;
+  }
+  assert.deepEqual(await api('/games/platforms'), [...platforms].sort((a, b) => a.localeCompare(b)));
+});

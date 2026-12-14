@@ -158,3 +158,11 @@ test('offline filters and pagination respect the catalogue limits', async () => 
   const response = await request('/api/v1/games?page=2&pageSize=1');
   assert.deepEqual(await response.json(), { items: [tunic], page: 2, pageSize: 1, total: 2, cached: true });
 });
+
+test('offline platform choices include every platform once', async () => {
+  const request = loadWorker({
+    fetch: async () => upstreamUnavailable(),
+    savedGames: [portal, { ...tunic, platforms: ['Nintendo Switch', 'PC'] }]
+  });
+  assert.deepEqual(await (await request('/api/v1/games/platforms')).json(), ['Nintendo Switch', 'PC']);
+});

@@ -141,6 +141,11 @@ def list_genres(request: Request):
     return sorted(request.app.state.games.distinct("genre"), key=str.casefold)
 
 
+@app.get("/v1/games/platforms", response_model=list[str])
+def list_platforms(request: Request):
+    return sorted(request.app.state.games.distinct("platforms"), key=str.casefold)
+
+
 @app.post("/v1/games/lookup", response_model=list[Game])
 def lookup_games(request: Request, lookup: GameLookup):
     rows = request.app.state.games.find({"_id": {"$in": [str(game_id) for game_id in lookup.ids]}})

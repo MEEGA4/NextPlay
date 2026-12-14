@@ -57,8 +57,11 @@ async function offlineCatalogue(url, upstreamError) {
   const saved = await cache.match(CATALOGUE);
   if (!saved) return upstreamError ?? Response.json({ code: 'offline', message: 'Reconnect to save the catalogue for offline use.' }, { status: 503 });
   const games = await saved.json();
-  if (url.pathname === GAMES + '/genres') {
-    return Response.json([...new Set(games.map(game => game.genre))].sort((a, b) => a.localeCompare(b)));
+  if (url.pathname === GAMES + '/genres' || url.pathname === GAMES + '/platforms') {
+    const values = url.pathname.endsWith('/platforms')
+      ? games.flatMap(game => game.platforms)
+      : games.map(game => game.genre);
+    return Response.json([...new Set(values)].sort((a, b) => a.localeCompare(b)));
   }
   if (url.pathname !== GAMES) {
     const game = games.find(item => url.pathname === GAMES + '/' + item.id);
@@ -88,7 +91,7 @@ self.addEventListener('fetch', event => {
   const { request } = event;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin || request.headers.has('Authorization')) return;
-  if (url.pathname === GAMES || url.pathname === GAMES + '/genres' || /^\/api\/v1\/games\/[\da-f-]{36}$/.test(url.pathname)) {
+  if (url.pathname === GAMES || url.pathname === GAMES + '/genres' || url.pathname === GAMES + '/platforms' || /^\/api\/v1\/games\/[\da-f-]{36}$/.test(url.pathname)) {
     event.respondWith(fetch(request).then(
       response => OUTAGE_STATUSES.has(response.status) ? offlineCatalogue(url, response) : response,
       () => offlineCatalogue(url)

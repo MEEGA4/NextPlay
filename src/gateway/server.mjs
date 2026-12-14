@@ -72,7 +72,7 @@ const rateOptions = max => ({ config: { rateLimit: { max } } });
 
 await app.register(async api => {
   api.addHook('onRequest', async (_req, reply) => { reply.header('Cache-Control', 'no-store'); });
-  for (const path of ['/games', '/games/genres', '/games/:gameId']) api.get(path, proxy(catalogue));
+  for (const path of ['/games', '/games/genres', '/games/platforms', '/games/:gameId']) api.get(path, proxy(catalogue));
   api.get('/games/:gameId/wikidata', rateOptions(60), proxy(catalogue));
   for (const path of ['/users', '/auth/token']) api.post(path, rateOptions(30), proxy(backlog));
   api.post('/smart/recommendations', { ...rateOptions(10), schema: { body: input.smart } },

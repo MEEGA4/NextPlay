@@ -62,6 +62,12 @@ The initial catalogue ships with the source in [games.json](src/catalog/games.js
 
 An online visit saves a public catalogue copy. To check offline browsing, open NextPlay online first, then switch the browser's network setting to **Offline** and search for a game. On reconnect, the current search and the saved catalogue update automatically. If the catalogue or gateway is temporarily unavailable while the browser is online, NextPlay can show saved results and offer **Retry**. Private lists and edits require a live connection.
 
+## Progress and recommendations
+
+The editor marks unsaved changes while you browse other games in the same tab. Use **Discard changes** to restore the saved status, platform, rating and notes. Signing out with edits pending asks for confirmation.
+
+In **What to play**, choose a platform from the current catalogue. The gateway reads the platform list from [the catalogue API](http://127.0.0.1:8080/api/v1/games/platforms). A saved catalogue also supplies the platform choices offline. Generating a recommendation requires a connection to the gateway.
+
 ## Try the API
 
 The [OpenAPI document](http://127.0.0.1:8080/openapi.json) describes the routes under /api/v1. Search for a game with GET /games?q=Portal%202. Register with POST /users, sign in with POST /auth/token, and use the returned bearer token for the backlog endpoints. The backlog service checks both the token and the list owner.
