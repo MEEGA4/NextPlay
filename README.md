@@ -2,7 +2,7 @@
 
 NextPlay helps PC and console players remember what to play next and where they left off. Search 30 games by title or platform, build private lists, track progress, rate games from 1 to 5 and save notes.
 
-[Five-slide presentation](presentation/NextPlay_Alejandro_Martinez_Final.pptx) · [Demo](#try-the-app) · [API walkthrough](#try-the-api) · [Tests](#run-the-tests)
+[Five-slide presentation](presentation/NextPlay_Alejandro_Martinez_Final.pptx) · [Demo](#try-the-app) · [API walkthrough](#try-the-api) · [Tests](#run-the-tests) · [Source guide](src/README.md)
 
 ## Start with Docker Compose
 
