@@ -39,11 +39,35 @@ jobs:
         run: |
           npm ci --ignore-scripts
           npm test
+      - name: Check a real Qwen recommendation on manual runs
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          docker compose --profile smart up -d llm
+          docker compose exec -T gateway node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { setTimeout as wait } from 'node:timers/promises';
+          const deadline = Date.now() + 240_000;
+          while (true) {
+            const health = await fetch('http://llm:8090/health', { signal: AbortSignal.timeout(3000) }).catch(() => null);
+            if (health?.ok) break;
+            if (Date.now() > deadline) throw new Error('The local model did not start in four minutes.');
+            await wait(3000);
+          }
+          const response = await fetch('http://127.0.0.1:8080/api/v1/smart/recommendations', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ platform: 'Nintendo Switch', genre: 'Puzzle', mood: 'relax' })
+          });
+          assert.equal(response.status, 200);
+          const { source, recommendations } = await response.json();
+          assert.equal(source, 'llm');
+          assert.equal(recommendations[0].game.genre, 'Puzzle');
+          assert.ok(recommendations[0].game.platforms.includes('Nintendo Switch'));
+          JS
       - name: Show service diagnostics on failure
         if: failure()
         run: |
-          docker compose ps --all
-          docker compose logs --tail 60
+          docker compose --profile smart ps --all
+          docker compose --profile smart logs --tail 60
       - name: Stop the disposable test stack
         if: always()
-        run: docker compose down --volumes
+        run: docker compose --profile smart down --volumes
