@@ -58,7 +58,10 @@ const errorDescriptions = {
   503: 'Service unavailable'
 };
 
+const demoAccount = { email: 'player@example.test', password: 'OnlyForThisDemo!42' };
 const requestExamples = new Map([
+  [input.credentials, demoAccount],
+  [input.login, demoAccount],
   [input.name, { name: 'Playing next' }],
   [input.add, { gameId: 'adc2f356-d488-51cb-86f1-4545f11bfc41', platform: 'Nintendo Switch' }],
   [input.edit, { status: 'playing', rating: 4, notes: 'Resume chapter three.' }],
@@ -88,7 +91,11 @@ const itemRoute = { secured: true, parameters: itemPath };
 
 export const openapi = {
   openapi: '3.1.0',
-  info: { title: 'NextPlay Gateway API', version: '1.0.0' },
+  info: {
+    title: 'NextPlay Gateway API', version: '1.0.0',
+    description: 'Try POST /users with a unique test email and a throwaway password. Use the same values in POST /auth/token. ' +
+      'Paste only the accessToken value into Authorize. Create a backlog and use its id with the Portal 2 examples below.'
+  },
   servers: [{ url: '/api/v1' }],
   paths: {
     '/games': { get: operation('Search by title or platform and filter by genre', 200, ref('GamePage'), {

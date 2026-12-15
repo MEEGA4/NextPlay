@@ -28,7 +28,17 @@ await app.register(rateLimit, {
   errorResponseBuilder: () => new ApiError(429, 'rate_limited', 'Too many attempts. Wait one minute and try again.')
 });
 await app.register(swagger, { openapi: { info: openapi.info }, transformObject: () => openapi });
-await app.register(swaggerUi, { routePrefix: '/docs', uiConfig: { validatorUrl: null }, staticCSP: true });
+await app.register(swaggerUi, {
+  routePrefix: '/docs',
+  theme: { title: 'NextPlay Gateway API' },
+  uiConfig: { validatorUrl: null },
+  staticCSP: {
+    'default-src': "'self'", 'base-uri': "'self'", 'frame-ancestors': "'self'", 'object-src': "'none'",
+    'script-src': "'self'", 'img-src': ["'self'", 'data:'], 'font-src': ["'self'", 'data:'],
+    // Swagger UI injects one style block while mounting. Keep other inline styles blocked.
+    'style-src': ["'self'", "'sha256-RL3ie0nH+Lzz2YNqQN83mnU0J1ot4QL7b99vMdIX99w='"]
+  }
+});
 
 app.setErrorHandler((error, _req, reply) => {
   if (error instanceof ApiError) return reply.code(error.status).send({ code: error.code, message: error.message });

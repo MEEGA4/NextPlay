@@ -293,13 +293,36 @@ test('CSV export preserves quoted multiline notes, Unicode and unrated games', a
   ].join('\r\n'));
 });
 
+test('Swagger UI serves the gateway contract and the local interactive client', async () => {
+  const page = await fetch(origin + '/docs/');
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  assert.match(html, /<title>NextPlay Gateway API<\/title>/);
+  assert.match(page.headers.get('content-security-policy'), /script-src 'self';/);
+  const scripts = [...html.matchAll(/<script src="([^"]+)"/g)];
+  assert.ok(scripts.length > 0);
+  for (const [, path] of scripts) {
+    const url = new URL(path, page.url);
+    assert.equal(url.origin, new URL(origin).origin);
+    const script = await fetch(url);
+    assert.equal(script.status, 200);
+    assert.match(script.headers.get('content-type'), /javascript/);
+    await script.body.cancel();
+  }
+  assert.deepEqual(await request('/docs/json'), await request('/openapi.json'));
+});
+
 test('Swagger examples reproduce the Portal 2 walkthrough through the gateway', async () => {
   const { paths } = await request('/openapi.json');
   function example(path, method) {
     return paths[path][method].requestBody.content['application/json'].example;
   }
 
-  const token = await newAccount();
+  const credentials = example('/users', 'post');
+  assert.deepEqual(credentials, example('/auth/token', 'post'));
+  const body = { ...credentials, email: randomUUID() + '+' + credentials.email };
+  await api('/users', { method: 'POST', body, expect: 201 });
+  const { accessToken: token } = await api('/auth/token', { method: 'POST', body });
   const { id } = await api('/backlogs', {
     method: 'POST', token, body: example('/backlogs', 'post'), expect: 201
   });
