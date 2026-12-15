@@ -293,6 +293,33 @@ test('CSV export preserves quoted multiline notes, Unicode and unrated games', a
   ].join('\r\n'));
 });
 
+test('the gateway serves the production PWA and every file needed for offline startup', async () => {
+  const shell = await fetch(origin + '/');
+  assert.equal(shell.status, 200);
+  assert.equal(shell.headers.get('cache-control'), 'no-cache');
+  const html = await shell.text();
+  assert.match(html, /rel="manifest" href="\/manifest.webmanifest"/);
+  const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map(match => match[1]);
+  assert.ok(assets.some(path => path.endsWith('.js')));
+  assert.ok(assets.some(path => path.endsWith('.css')));
+
+  const manifest = await request('/manifest.webmanifest');
+  assert.equal(manifest.display, 'standalone');
+  assert.equal(new URL(manifest.start_url, shell.url).pathname, '/');
+  assert.deepEqual(manifest.icons.map(icon => icon.sizes).sort(), ['192x192', '512x512']);
+  const media = { js: /javascript/, css: /text\/css/, png: /image\/png/ };
+  for (const path of [...assets, ...manifest.icons.map(icon => icon.src), '/sw.js']) {
+    const response = await fetch(origin + path);
+    assert.equal(response.status, 200, path);
+    assert.match(response.headers.get('content-type'), media[path.split('.').at(-1)], path);
+    if (path === '/sw.js') assert.equal(response.headers.get('cache-control'), 'no-cache');
+    const bytes = Buffer.from(await response.arrayBuffer());
+    assert.ok(bytes.length > 0, path);
+    const icon = manifest.icons.find(icon => icon.src === path);
+    if (icon) assert.equal(bytes.readUInt32BE(16) + 'x' + bytes.readUInt32BE(20), icon.sizes);
+  }
+});
+
 test('Swagger UI serves the gateway contract and the local interactive client', async () => {
   const page = await fetch(origin + '/docs/');
   assert.equal(page.status, 200);
