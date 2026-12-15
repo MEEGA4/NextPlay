@@ -52,9 +52,13 @@ self.addEventListener('message', event => {
   event.waitUntil(catalogueRefresh);
 });
 
+// Storage can be revoked or fill up after installation. Keep the network response usable.
+const readCached = key => caches.open(CACHE).then(cache => cache.match(key)).catch(() => undefined);
+const saveResponse = (key, response) => caches.open(CACHE)
+  .then(cache => cache.put(key, response.clone())).catch(() => {});
+
 async function offlineCatalogue(url, upstreamError) {
-  const cache = await caches.open(CACHE);
-  const saved = await cache.match(CATALOGUE);
+  const saved = await readCached(CATALOGUE);
   if (!saved) return upstreamError ?? Response.json({ code: 'offline', message: 'Reconnect to save the catalogue for offline use.' }, { status: 503 });
   const games = await saved.json();
   if (url.pathname === GAMES + '/genres' || url.pathname === GAMES + '/platforms') {
@@ -98,21 +102,19 @@ self.addEventListener('fetch', event => {
     ));
   } else if (url.pathname === '/' && request.mode === 'navigate') {
     event.respondWith((async () => {
-      const cache = await caches.open(CACHE);
       const response = await fetch(request).catch(() => undefined);
-      if (response?.ok) await cache.put('/', response.clone());
+      if (response?.ok) await saveResponse('/', response);
       if (!response || OUTAGE_STATUSES.has(response.status)) {
-        return (await cache.match('/')) ?? response ?? Response.error();
+        return (await readCached('/')) ?? response ?? Response.error();
       }
       return response;
     })());
   } else if (/^\/(assets|icons)\//.test(url.pathname) || url.pathname === '/manifest.webmanifest') {
     event.respondWith((async () => {
-      const cache = await caches.open(CACHE);
-      const cached = await cache.match(request);
+      const cached = await readCached(request);
       if (cached) return cached;
       const response = await fetch(request);
-      if (response.ok) await cache.put(request, response.clone());
+      if (response.ok) await saveResponse(request, response);
       return response;
     })());
   }

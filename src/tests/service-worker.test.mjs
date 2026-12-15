@@ -8,18 +8,22 @@ const origin = 'http://127.0.0.1:8080';
 const portal = { id: 'adc2f356-d488-51cb-86f1-4545f11bfc41', title: 'Portal 2', genre: 'Puzzle', platforms: ['PC'] };
 const tunic = { id: '64b715cf-2bd2-4c36-ab4a-7130283fc651', title: 'Tunic', genre: 'Adventure', platforms: ['Nintendo Switch'] };
 
-function loadWorker({ fetch, savedGames, savedShell }) {
+function loadWorker({ fetch, savedGames, savedShell, storageError }) {
   const handlers = new Map();
   runInNewContext(workerCode, {
     URL, Response, fetch,
     caches: {
-      open: async () => ({
-        match: async key => key === '/' ? savedShell && new Response(savedShell) : savedGames && Response.json(savedGames),
-        put: async (key, response) => {
-          if (key === '/') savedShell = await response.text();
-          else savedGames = await response.json();
-        }
-      })
+      open: async () => {
+        if (storageError === 'open') throw new DOMException('Storage blocked', 'SecurityError');
+        return {
+          match: async key => key === '/' ? savedShell && new Response(savedShell) : savedGames && Response.json(savedGames),
+          put: async (key, response) => {
+            if (storageError === 'put') throw new DOMException('Storage full', 'QuotaExceededError');
+            if (key === '/') savedShell = await response.text();
+            else savedGames = await response.json();
+          }
+        };
+      }
     },
     self: {
       location: new URL(origin),
@@ -136,6 +140,24 @@ test('navigation opens the saved app shell during a gateway outage', async () =>
 
   const empty = loadWorker({ fetch: async () => new Response('Gateway timeout', { status: 504 }) });
   assert.equal((await empty('/', { mode: 'navigate' })).status, 504);
+});
+
+test('a full or blocked browser cache still serves online navigation and assets', async () => {
+  for (const storageError of ['open', 'put']) {
+    const request = loadWorker({ fetch: async req => new Response(new URL(req.url).pathname), storageError });
+    const shell = await request('/', { mode: 'navigate' });
+    assert.equal(await shell.text(), '/');
+    const bundle = await request('/assets/client.js');
+    assert.equal(await bundle.text(), '/assets/client.js');
+  }
+});
+
+test('blocked storage preserves the original gateway response during an outage', async () => {
+  const request = loadWorker({ fetch: async () => upstreamUnavailable(), storageError: 'open' });
+  for (const response of [await request('/', { mode: 'navigate' }), await request('/api/v1/games')]) {
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).code, 'catalog_unavailable');
+  }
 });
 
 test('offline title searches accept keyboard and typographic apostrophes', async () => {
