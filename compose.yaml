@@ -13,7 +13,6 @@ x-mongo: &mongo
 x-node: &node
   build:
     context: ./src
-  image: nextplay-node:local
   restart: unless-stopped
 
 services:

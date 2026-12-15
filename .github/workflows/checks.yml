@@ -1,0 +1,49 @@
+name: NextPlay checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      WIKIDATA_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.13"
+      - name: Test catalogue validation and Wikidata caching
+        run: |
+          python -m pip install -r src/catalog/requirements.txt
+          python -m unittest discover -s src/catalog
+      - name: Build and start the application
+        run: |
+          docker compose --profile smart config --quiet
+          docker compose up --build --wait --wait-timeout 180
+          curl --fail --silent --show-error http://127.0.0.1:8080/health
+      - name: Test the running gateway, client and service worker
+        working-directory: src
+        run: |
+          npm ci --ignore-scripts
+          npm test
+      - name: Show service diagnostics on failure
+        if: failure()
+        run: |
+          docker compose ps --all
+          docker compose logs --tail 60
+      - name: Stop the disposable test stack
+        if: always()
+        run: docker compose down --volumes
